@@ -610,6 +610,38 @@ button.is-primary {
   justify-content: flex-end;
 }
 
+.export-sns-wrap {
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: rgba(8, 15, 32, 0.55);
+  margin-bottom: 12px;
+}
+
+.export-sns-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.export-sns-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.export-sns-btn {
+  border-color: rgba(148, 183, 232, 0.45);
+  color: var(--line-saved);
+}
+
+.export-sns-hint {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
 .backup-section {
   padding: 12px 14px;
   border: 1px solid var(--border-subtle);

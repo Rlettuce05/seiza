@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPostText, buildShareUrl, formatRaDec } from "../src/export/share-text";
+import { buildPostText, buildShareUrl, buildSnsShareUrls, formatRaDec } from "../src/export/share-text";
 import { computeExportChartViewport } from "../src/export/star-chart-renderer";
 import {
   encodeOgpPngUnder256KiB,
@@ -212,5 +212,22 @@ describe("Median-cut PNG quantizer, OGP compression, and export helpers", () => 
       "https://hoshimusubi.example/s/AAAAAAAAAAAAAAAAAAAAAQ"
     );
     expect(formatRaDec([1, 0, 0])).toBe("赤経 00h 00m / 赤緯 +0.0°");
+
+    const postText = buildPostText(pubRec, "https://hoshimusubi.example");
+    const shareUrl = buildShareUrl(pubRec, "https://hoshimusubi.example");
+    const sns = buildSnsShareUrls(postText, shareUrl);
+
+    const xUrl = new URL(sns.x);
+    expect(xUrl.origin + xUrl.pathname).toBe("https://x.com/intent/post");
+    expect(xUrl.searchParams.get("text")).toBe(postText);
+
+    const threadsUrl = new URL(sns.threads);
+    expect(threadsUrl.origin + threadsUrl.pathname).toBe("https://www.threads.net/intent/post");
+    expect(threadsUrl.searchParams.get("text")).toBe(postText);
+
+    const fbUrl = new URL(sns.facebook);
+    expect(fbUrl.origin + fbUrl.pathname).toBe("https://www.facebook.com/sharer/sharer.php");
+    expect(fbUrl.searchParams.get("u")).toBe(shareUrl);
+    expect(fbUrl.searchParams.get("quote")).toBe(postText);
   });
 });

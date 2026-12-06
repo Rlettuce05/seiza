@@ -27,3 +27,17 @@ export function formatRaDec(center: Vec3): string {
   const decStr = Math.abs(dec).toFixed(1);
   return `赤経 ${String(h).padStart(2, "0")}h ${String(m).padStart(2, "0")}m / 赤緯 ${decSign}${decStr}°`;
 }
+
+export interface SnsShareUrls {
+  x: string;
+  threads: string;
+  facebook: string;
+}
+
+export function buildSnsShareUrls(postText: string, shareUrl: string): SnsShareUrls {
+  return {
+    x: `https://x.com/intent/post?text=${encodeURIComponent(postText)}`,
+    threads: `https://www.threads.net/intent/post?text=${encodeURIComponent(postText)}`,
+    facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}&quote=${encodeURIComponent(postText)}`,
+  };
+}

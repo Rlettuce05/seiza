@@ -1,4 +1,4 @@
-import { buildPostText, buildShareUrl } from "../export/share-text";
+import { buildPostText, buildShareUrl, buildSnsShareUrls } from "../export/share-text";
 import {
   canvasToPngBlob,
   renderConstellationExportCanvas,
@@ -12,6 +12,14 @@ export interface ExportModalParams {
   stars: readonly StarRecord[];
   starVecMap: ReadonlyMap<StarID, Vec3>;
   onToast: (msg: string, isError?: boolean) => void;
+}
+
+function canCopyPngToClipboard(): boolean {
+  return (
+    typeof ClipboardItem !== "undefined" &&
+    typeof navigator !== "undefined" &&
+    typeof navigator.clipboard?.write === "function"
+  );
 }
 
 function canSharePngFile(): boolean {
@@ -185,6 +193,24 @@ export function showExportModal(params: ExportModalParams): void {
   });
   actions.appendChild(downloadBtn);
 
+  if (canCopyPngToClipboard()) {
+    const copyImgBtn = document.createElement("button");
+    copyImgBtn.type = "button";
+    copyImgBtn.textContent = "画像をコピー";
+    copyImgBtn.setAttribute("aria-label", "PNG画像をクリップボードへコピー");
+    copyImgBtn.addEventListener("click", async () => {
+      if (!currentCanvas) return;
+      try {
+        const item = new ClipboardItem({ "image/png": canvasToPngBlob(currentCanvas) });
+        await navigator.clipboard.write([item]);
+        onToast("画像をクリップボードにコピーしました（SNS投稿欄に貼り付けできます）");
+      } catch {
+        onToast("画像のコピーに失敗しました。「PNGを保存」をご利用ください", true);
+      }
+    });
+    actions.appendChild(copyImgBtn);
+  }
+
   if (canSharePngFile()) {
     const shareBtn = document.createElement("button");
     shareBtn.type = "button";
@@ -244,6 +270,42 @@ export function showExportModal(params: ExportModalParams): void {
 
   actions.append(copyTextBtn, copyUrlBtn, closeFooterBtn);
 
+  // SNS Direct Share Section (X, Threads, Facebook)
+  const snsWrap = document.createElement("div");
+  snsWrap.className = "export-sns-wrap";
+  const snsTitle = document.createElement("div");
+  snsTitle.className = "export-sns-label";
+  snsTitle.textContent = "主要SNSで共有";
+
+  const snsButtons = document.createElement("div");
+  snsButtons.className = "export-sns-buttons";
+
+  const snsSpecs: Array<{ key: "x" | "threads" | "facebook"; label: string; aria: string }> = [
+    { key: "x", label: "X で共有", aria: "X（旧Twitter）の投稿画面を開く" },
+    { key: "threads", label: "Threads で共有", aria: "Threadsの投稿画面を開く" },
+    { key: "facebook", label: "Facebook で共有", aria: "Facebookの共有画面を開く" },
+  ];
+
+  for (const spec of snsSpecs) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "export-sns-btn";
+    btn.textContent = spec.label;
+    btn.setAttribute("aria-label", spec.aria);
+    btn.addEventListener("click", () => {
+      const urls = buildSnsShareUrls(postTextarea.value, buildShareUrl(record, origin));
+      window.open(urls[spec.key], "_blank", "noopener,noreferrer");
+    });
+    snsButtons.appendChild(btn);
+  }
+
+  const snsHint = document.createElement("p");
+  snsHint.className = "export-sns-hint";
+  snsHint.textContent =
+    "※投稿画面では画像は自動添付されません。「画像をコピー」して貼り付けるか、「PNGを保存」して添付してください。";
+
+  snsWrap.append(snsTitle, snsButtons, snsHint);
+
   function redrawPreview(): void {
     const canvas = renderConstellationExportCanvas(record, stars, starVecMap, opts);
     canvas.className = "export-preview-canvas";
@@ -259,7 +321,7 @@ export function showExportModal(params: ExportModalParams): void {
     if (e.target === backdrop) close();
   });
 
-  card.append(header, tabs, previewWrap, controls, postWrap, actions);
+  card.append(header, tabs, previewWrap, controls, postWrap, snsWrap, actions);
   backdrop.appendChild(card);
   document.body.appendChild(backdrop);
 

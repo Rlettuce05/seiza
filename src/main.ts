@@ -1,5 +1,6 @@
 import "./styles/main.css";
 import { EditorState } from "./editor/editor-state";
+import { GenerationClient, type GenerationUiState } from "./editor/generation-client";
 import {
   DRAG_THRESHOLD_PX,
   findHitConstellations,
@@ -9,7 +10,6 @@ import {
   visiblePolylines,
   type ScreenSegment2D,
 } from "./editor/hit-test";
-import { generateMockConstellation } from "./editor/mock-generator";
 import { ConstellationIndex } from "./shared/constellation-matcher";
 import { generateUlid, normalizeGraph } from "./shared/graph";
 import {
@@ -28,10 +28,12 @@ import {
   type ExistingConstellationDef,
   type ExistingIllustrationEntry,
   type StarRecord,
-  type Vec3,
 } from "./shared/types";
 import { SkyScene, WebGL2UnsupportedError } from "./sky/sky-scene";
-import { InMemoryConstellationRepository } from "./storage/constellation-repo";
+import {
+  IndexedDBConstellationRepository,
+  IndexedDBStore,
+} from "./storage/indexeddb";
 import { showConfirmDialog, showCreditsModal } from "./ui/credits-modal";
 import { LabelsOverlay } from "./ui/labels-overlay";
 
@@ -116,7 +118,8 @@ async function bootstrap(): Promise<void> {
     .slice(0, 60);
 
   const editor = new EditorState();
-  const repo = new InMemoryConstellationRepository();
+  const idbStore = new IndexedDBStore();
+  const repo = new IndexedDBConstellationRepository(idbStore);
   const labelsOverlay = new LabelsOverlay(root);
 
   let savedRecords: ConstellationRecord[] = [];
@@ -128,7 +131,6 @@ async function bootstrap(): Promise<void> {
   let showIllustrations = true;
   let showStarNames = false;
   let listOpen = false;
-  let mockSeedCounter = 0;
 
   // --- UI Construction ---
   const topLeft = document.createElement("div");
@@ -176,6 +178,11 @@ async function bootstrap(): Promise<void> {
   // Bottom bar
   const bottomCenter = document.createElement("div");
   bottomCenter.className = "hud-bottom-center";
+
+  const genStatusBar = document.createElement("div");
+  genStatusBar.className = "gen-status-bar hidden";
+  genStatusBar.setAttribute("role", "status");
+  genStatusBar.setAttribute("aria-live", "polite");
 
   const overlapChip = document.createElement("div");
   overlapChip.className = "overlap-chip hidden";
@@ -226,7 +233,7 @@ async function bootstrap(): Promise<void> {
   generateBtn.setAttribute("aria-label", "結んだ星から星座を判定・生成");
 
   editBar.append(connectModeBtn, deleteModeBtn, undoBtn, resetBtn, edgeCounter, generateBtn);
-  bottomCenter.append(overlapChip, editBar);
+  bottomCenter.append(genStatusBar, overlapChip, editBar);
 
   // Selected Constellation Panel
   const selectedPanel = document.createElement("section");
@@ -259,9 +266,118 @@ async function bootstrap(): Promise<void> {
     }, 3200);
   }
 
+  let genClient!: GenerationClient;
+
+  function persistDraftAsync(): void {
+    const edges = editor.getEdges().map((e) => [e[0], e[1]] as Edge);
+    void idbStore.saveEditorDraft(edges, null).catch(() => {
+      showToast("編集中の星座線を保存できませんでした", true);
+    });
+  }
+
+  function renderGenerationStatus(uiState: GenerationUiState): void {
+    if (uiState.phase === "IDLE") {
+      genStatusBar.classList.add("hidden");
+      genStatusBar.innerHTML = "";
+      refreshEditorUI();
+      return;
+    }
+
+    genStatusBar.classList.remove("hidden");
+    const isErr = uiState.phase === "ERROR" || uiState.phase === "QUOTA_EXHAUSTED";
+    genStatusBar.classList.toggle("is-error", isErr);
+    genStatusBar.innerHTML = "";
+
+    const msgSpan = document.createElement("span");
+    msgSpan.textContent = uiState.message;
+    genStatusBar.appendChild(msgSpan);
+
+    if (uiState.canCancel) {
+      const cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.className = "is-danger";
+      cancelBtn.textContent = "キャンセル";
+      cancelBtn.setAttribute("aria-label", "生成ジョブをキャンセル");
+      cancelBtn.addEventListener("click", () => {
+        void genClient.cancelActive();
+      });
+      genStatusBar.appendChild(cancelBtn);
+    }
+
+    if (uiState.canRecheck) {
+      const recheckBtn = document.createElement("button");
+      recheckBtn.type = "button";
+      recheckBtn.className = "is-primary";
+      recheckBtn.textContent = "状態を再確認";
+      recheckBtn.setAttribute("aria-label", "生成ジョブの状態を再確認");
+      recheckBtn.addEventListener("click", () => {
+        void genClient.recheckPending();
+      });
+      genStatusBar.appendChild(recheckBtn);
+    }
+
+    if (uiState.canDiscard) {
+      const discardBtn = document.createElement("button");
+      discardBtn.type = "button";
+      discardBtn.className = "is-danger";
+      discardBtn.textContent = "破棄";
+      discardBtn.setAttribute("aria-label", "未完了の生成ジョブを破棄して編集に戻る");
+      discardBtn.addEventListener("click", () => {
+        void genClient.discardPending();
+      });
+      genStatusBar.appendChild(discardBtn);
+    }
+
+    if (uiState.phase === "ERROR" && uiState.partial && editor.getEdges().length > 0) {
+      const retryIllusBtn = document.createElement("button");
+      retryIllusBtn.type = "button";
+      retryIllusBtn.className = "is-primary";
+      retryIllusBtn.textContent = "線画のみ再試行";
+      retryIllusBtn.setAttribute("aria-label", "星座名とモチーフを保持して線画のみ再試行");
+      retryIllusBtn.addEventListener("click", () => {
+        void genClient.startGeneration(
+          editor.getEdges(),
+          skyScene.starField.starVecMap,
+          uiState.partial
+        );
+      });
+      genStatusBar.appendChild(retryIllusBtn);
+    }
+
+    if (isErr) {
+      const closeErrBtn = document.createElement("button");
+      closeErrBtn.type = "button";
+      closeErrBtn.textContent = "閉じる";
+      closeErrBtn.setAttribute("aria-label", "エラー通知を閉じる");
+      closeErrBtn.addEventListener("click", () => {
+        genClient.resetToIdle();
+      });
+      genStatusBar.appendChild(closeErrBtn);
+    }
+
+    refreshEditorUI();
+  }
+
+  genClient = new GenerationClient(
+    idbStore,
+    (uiState) => renderGenerationStatus(uiState),
+    async (record) => {
+      editor.clearAfterGeneration();
+      refreshEditorUI();
+      savedRecords = await repo.list();
+      skyScene.upsertConstellation(record, true, isReducedMotion());
+      overlapCandidates = [];
+      overlapIndex = 0;
+      selectConstellation(record.id);
+      showToast(`「${record.name}」が生まれました`);
+    }
+  );
+
   function refreshEditorUI(): void {
     const edges = editor.getEdges();
     const mode = editor.getMode();
+    const busy = genClient.isBusy();
+
     skyScene.setEditingEdges(edges);
     skyScene.setStartStar(editor.getStartStarId());
     if (mode === "connect") {
@@ -270,9 +386,9 @@ async function bootstrap(): Promise<void> {
 
     connectModeBtn.classList.toggle("is-active", mode === "connect");
     deleteModeBtn.classList.toggle("is-active", mode === "delete");
-    undoBtn.disabled = !editor.canUndo();
-    resetBtn.disabled = edges.length === 0 && editor.getStartStarId() === null;
-    generateBtn.disabled = edges.length === 0;
+    undoBtn.disabled = busy || !editor.canUndo();
+    resetBtn.disabled = busy || (edges.length === 0 && editor.getStartStarId() === null);
+    generateBtn.disabled = busy || edges.length === 0;
     edgeCounter.textContent = `${edges.length} / ${MAX_EDGES}`;
   }
 
@@ -290,7 +406,7 @@ async function bootstrap(): Promise<void> {
         ? "こいぬ座特例"
         : rec.type === "existing"
           ? "既存の星座"
-          : "AI生成（ローカル試作）";
+          : "AI生成星座";
     const rotDeg = Math.round((rec.anchor.rotation * 180) / Math.PI);
 
     selectedPanel.innerHTML = "";
@@ -314,7 +430,6 @@ async function bootstrap(): Promise<void> {
     motif.className = "panel-motif";
     motif.textContent = rec.motif;
 
-    // Scale slider
     const scaleRow = document.createElement("div");
     scaleRow.className = "slider-row";
     const scaleLabel = document.createElement("div");
@@ -329,7 +444,6 @@ async function bootstrap(): Promise<void> {
     scaleInput.setAttribute("aria-label", "星座絵の拡大縮小");
     scaleRow.append(scaleLabel, scaleInput);
 
-    // Rotation slider
     const rotRow = document.createElement("div");
     rotRow.className = "slider-row";
     const rotLabel = document.createElement("div");
@@ -392,7 +506,6 @@ async function bootstrap(): Promise<void> {
     actions.append(visBtn, delBtn);
     selectedPanel.append(header, badge, motif, scaleRow, rotRow, actions);
 
-    // Overlap chip
     if (overlapCandidates.length > 1) {
       overlapChip.classList.remove("hidden");
       overlapText.textContent = `${overlapIndex + 1} / ${overlapCandidates.length} ${rec.name}`;
@@ -558,13 +671,17 @@ async function bootstrap(): Promise<void> {
   });
 
   undoBtn.addEventListener("click", () => {
+    if (genClient.isBusy()) return;
     if (editor.undo()) {
+      persistDraftAsync();
       refreshEditorUI();
     }
   });
 
   resetBtn.addEventListener("click", () => {
+    if (genClient.isBusy()) return;
     editor.resetEdges();
+    persistDraftAsync();
     refreshEditorUI();
   });
 
@@ -581,6 +698,7 @@ async function bootstrap(): Promise<void> {
   });
 
   generateBtn.addEventListener("click", async () => {
+    if (genClient.isBusy()) return;
     const rawEdges = editor.getEdges();
     if (rawEdges.length === 0) return;
 
@@ -588,9 +706,15 @@ async function bootstrap(): Promise<void> {
     const match = constellationIndex.match(edges);
     if (match.kind === "empty") return;
 
-    let record: ConstellationRecord;
+    if (match.kind === "unknown") {
+      await genClient.startGeneration(edges, skyScene.starField.starVecMap, null, null);
+      return;
+    }
+
+    // Local deterministic constellations (Canis Minor 1-edge or existing constellation match)
     const nowIso = new Date().toISOString();
     const id = generateUlid();
+    let record: ConstellationRecord;
 
     if (match.kind === "canis_minor") {
       const anchor = computeCanisArcAnchor(edges[0]!, skyScene.starField.starVecMap);
@@ -612,7 +736,7 @@ async function bootstrap(): Promise<void> {
         catalog_version: CATALOG_VERSION,
         schema_version: SCHEMA_VERSION,
       };
-    } else if (match.kind === "existing") {
+    } else {
       const entry = illustrationByKey.get(match.def.abbr);
       const anchor = entry?.anchor ?? computeAnchor(edges, skyScene.starField.starVecMap);
       const illustration = entry?.illustration ?? {
@@ -637,41 +761,14 @@ async function bootstrap(): Promise<void> {
         catalog_version: CATALOG_VERSION,
         schema_version: SCHEMA_VERSION,
       };
-    } else {
-      // Unknown shape: Phase 2 local mock generation (Phase 3 connects Workers AI Gemma 4)
-      const anchor = computeAnchor(edges, skyScene.starField.starVecMap);
-      const generated = generateMockConstellation(
-        edges,
-        skyScene.starField.starVecMap,
-        anchor,
-        mockSeedCounter++
-      );
-      record = {
-        id,
-        name: generated.name,
-        motif: generated.motif,
-        type: "generated",
-        stars: starIds,
-        edges,
-        illustration: generated.illustration,
-        anchor,
-        visible: true,
-        created_at: nowIso,
-        parent_share_id: null,
-        source_share_id: null,
-        share_state: "PRIVATE",
-        share_id: null,
-        catalog_version: CATALOG_VERSION,
-        schema_version: SCHEMA_VERSION,
-      };
-      showToast(`「${record.name}」を生成しました（※AI本推論はPhase 3で接続予定）`);
     }
 
     try {
       await repo.save(record);
+      await idbStore.clearEditorDraft();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "保存に失敗しました", true);
-      return; // Keep draft on save failure (spec 4.4 / 8.4)
+      return;
     }
 
     editor.clearAfterGeneration();
@@ -681,12 +778,10 @@ async function bootstrap(): Promise<void> {
     overlapCandidates = [];
     overlapIndex = 0;
     selectConstellation(record.id);
-    if (match.kind !== "unknown") {
-      showToast(`「${record.name}」を記録しました`);
-    }
+    showToast(`「${record.name}」を記録しました`);
   });
 
-  // --- Canvas Pointer & Wheel Handling (spec 4.5, 8.3) ---
+  // --- Canvas Pointer & Wheel Handling ---
   const activePointers = new Map<number, PointerTrack>();
   let hadMultiTouch = false;
   let lastPinchDist: number | null = null;
@@ -720,6 +815,7 @@ async function bootstrap(): Promise<void> {
     const { width, height } = skyScene.getSizeCss();
 
     if (editor.getMode() === "delete") {
+      if (genClient.isBusy()) return;
       const hitEdge = findNearestEditingEdge(
         x,
         y,
@@ -729,35 +825,37 @@ async function bootstrap(): Promise<void> {
       );
       if (hitEdge) {
         editor.deleteEdge(hitEdge);
+        persistDraftAsync();
         refreshEditorUI();
       }
       return;
     }
 
-    // Connect mode priority (spec 4.5):
-    // 1. Star within starRadiusPx
-    const hitStar = findNearestStar(
-      x,
-      y,
-      starRadiusPx,
-      width,
-      height,
-      stars,
-      projectStarScreen
-    );
-    if (hitStar) {
-      if (selectedConstellationId !== null) {
-        selectConstellation(null);
+    if (!genClient.isBusy()) {
+      const hitStar = findNearestStar(
+        x,
+        y,
+        starRadiusPx,
+        width,
+        height,
+        stars,
+        projectStarScreen
+      );
+      if (hitStar) {
+        if (selectedConstellationId !== null) {
+          selectConstellation(null);
+        }
+        const res = editor.selectStarForConnect(hitStar.id);
+        if (res.action === "limit_reached") {
+          showToast(`1星座の上限（${MAX_EDGES}本）に達しています`, true);
+        } else if (res.action === "added_edge") {
+          persistDraftAsync();
+        }
+        refreshEditorUI();
+        return;
       }
-      const res = editor.selectStarForConnect(hitStar.id);
-      if (res.action === "limit_reached") {
-        showToast(`1星座の上限（${MAX_EDGES}本）に達しています`, true);
-      }
-      refreshEditorUI();
-      return;
     }
 
-    // 2. If no start star selected, check visible saved constellations front-to-back
     if (editor.getStartStarId() === null) {
       const orderedFrontToBack = [...savedRecords].sort((a, b) => {
         if (a.id === selectedConstellationId && b.id !== selectedConstellationId) return -1;
@@ -780,7 +878,6 @@ async function bootstrap(): Promise<void> {
       }
     }
 
-    // 3. Empty sky tap: clear start star & selected constellation
     editor.clearSelection();
     selectConstellation(null);
     refreshEditorUI();
@@ -840,7 +937,6 @@ async function bootstrap(): Promise<void> {
       return;
     }
 
-    // Hover feedback for mouse
     if (e.pointerType === "mouse") {
       const { starRadiusPx, lineDistPx } = getHitRadii("mouse");
       const { width, height } = skyScene.getSizeCss();
@@ -916,10 +1012,24 @@ async function bootstrap(): Promise<void> {
     skyScene.resize();
   });
 
-  // Update HTML labels overlay each animation frame
   skyScene.setOnFrame(() => {
     labelsOverlay.update(skyScene, savedRecords, selectedConstellationId, brightNamedStars);
   });
+
+  // Restore saved constellations, editor draft, and any unresolved generation job from IndexedDB
+  try {
+    savedRecords = await repo.list();
+    for (const rec of savedRecords) {
+      skyScene.upsertConstellation(rec, false, true);
+    }
+    const draft = await idbStore.loadEditorDraft();
+    if (draft && draft.edges.length > 0) {
+      editor.loadEdges(draft.edges);
+    }
+    await genClient.resumeOnStartup();
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : "ローカルデータの復元に失敗しました", true);
+  }
 
   refreshEditorUI();
   renderListDrawer();

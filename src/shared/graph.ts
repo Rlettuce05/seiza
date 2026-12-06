@@ -88,7 +88,7 @@ export function generateUlid(nowMs = Date.now()): string {
     t = Math.floor(t / 32);
   }
   const rand = new Uint8Array(10);
-  globalThis.crypto.getRandomValues(rand);
+  crypto.getRandomValues(rand);
   // Encode 80 random bits into 16 Crockford chars (5 bits each)
   let bitBuffer = 0;
   let bitCount = 0;

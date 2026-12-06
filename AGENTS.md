@@ -4,16 +4,17 @@
 
 - 「星むすび」は実在する星空を探索し、星を結んで星座を作る Web アプリ。仕様の詳細と受入基準は [seiza_ver0.91.md](seiza_ver0.91.md) を参照する。
 - 仕様書の実装計画を目安にしつつ、作業前に現在のコードと依頼範囲を確認する。仕様と実装が異なる場合は、未実装の機能を完成済みとして扱わない。
-- 現在の未知形状の生成は `src/editor/mock-generator.ts` によるローカル試作で、AI 推論ではない。保存は `InMemoryConstellationRepository` を使用しており、ページ再読み込み後には残らない。IndexedDB、AI バックエンド、共有・画像出力は仕様上の予定。
+- 未知形状の生成は Workers 生成 API・D1・Queues・Workers AI と連携する構成で、ローカル開発ではモックを使用できる。本番 Cloudflare リソースと実推論は未検証。IndexedDB による星座・草稿・ジョブ情報の永続化は実装済み。共有・画像出力とバックアップのインポート／エクスポートは未実装。
 - 作業中のユーザーの変更を尊重し、依頼に無関係なファイルや生成物を上書きしない。
 
 ## 構成
 
 - `src/main.ts`: アプリ起動、UI、入力イベントの接続。
-- `src/editor/`: 編集状態、ヒットテスト、試作用生成。
+- `src/editor/`: 編集状態、ヒットテスト、AI 入力画像、生成ジョブクライアント。
 - `src/sky/`: Three.js による天球、カメラ、星・線の描画。
 - `src/shared/`: グラフ・星座照合・投影・型・線画検証の共通処理。
-- `src/storage/`: 保存のインターフェースと現在のメモリ実装。
+- `src/storage/`: IndexedDB による保存と生成ジョブの排他制御。
+- `worker/`, `migrations/`: 生成 API、Queue 消費者、D1 スキーマ。
 - `src/ui/`, `src/styles/`: 表示補助とスタイル。
 - `scripts/`: 固定された HYG / Stellarium データの変換と既存星座線画の作成。
 - `public/data/`: アプリが読み込むカタログ、線画、マニフェスト、ビルドレポート。
@@ -21,10 +22,12 @@
 
 ## コマンド
 
-Node.js と npm を使用する。依存関係の再現には `npm ci` を使う。
+Node.js 22.13.0 以上の 22 系、または 23.4.0 以上と npm を使用する。依存関係の再現には `npm ci` を使う。
 
 ```sh
 npm run dev        # Vite 開発サーバー
+npm run dev:worker # ローカル Worker
+npm run db:migrate:local # ローカル D1 マイグレーション
 npm run typecheck  # TypeScript 型検査
 npm test           # Vitest
 npm run build      # 本番向けビルド

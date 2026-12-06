@@ -276,6 +276,31 @@ button.is-primary {
   background: transparent;
 }
 
+.gen-status-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 8px 12px;
+  background: var(--panel-translucent);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--accent-gold);
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--text-primary);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+.gen-status-bar.is-error {
+  border-color: var(--danger);
+}
+
+.gen-status-bar button {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
 /* Selected Constellation Panel */
 .selected-panel {
   position: fixed;

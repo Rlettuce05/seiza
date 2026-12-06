@@ -5,21 +5,26 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:worker": "wrangler dev --local",
     "build": "vite build",
     "preview": "vite preview",
     "build:data": "tsx scripts/build-catalog.ts",
-    "typecheck": "tsc --noEmit",
+    "db:migrate:local": "wrangler d1 migrations apply hoshimusubi-prod --local",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.worker.json --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
     "three": "^0.174.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
     "@types/node": "^26.6.11",
     "@types/three": "^0.174.0",
+    "fake-indexeddb": "^6.2.9",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2",
     "vite": "^6.2.2",
-    "vitest": "^3.0.9"
+    "vitest": "^3.0.9",
+    "wrangler": "^4.171.0"
   }
 }

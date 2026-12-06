@@ -31,11 +31,12 @@ vec3 colorFromBV(float bv) {
 }
 
 void main() {
-  float sCss = clamp(1.2 + 0.55 * (6.5 - aMagnitude), 1.2, 6.0);
+  // Keep faint stars visible even when their centre falls between device pixels.
+  float sCss = clamp(2.4 + 0.72 * (6.5 - aMagnitude), 2.4, 8.2);
   gl_PointSize = sCss * uPixelRatio;
 
-  float L = pow(10.0, -0.4 * (aMagnitude - 1.5));
-  vAlpha = clamp((L / (1.0 + L)) * 0.85 + 0.15, 0.20, 1.0);
+  float brightness = clamp((6.5 - aMagnitude) / 8.0, 0.0, 1.0);
+  vAlpha = 0.40 + 0.60 * pow(brightness, 0.8);
   vColor = colorFromBV(aColorIndex);
 
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
@@ -52,7 +53,7 @@ void main() {
   if (d > 1.0) {
     discard;
   }
-  float gauss = exp(-4.5 * d * d);
+  float gauss = exp(-2.5 * d * d) * (1.0 - smoothstep(0.75, 1.0, d));
   gl_FragColor = vec4(vColor, vAlpha * gauss);
 }
 `;

@@ -512,6 +512,127 @@ button.is-primary {
   gap: 8px;
 }
 
+.modal-card--wide {
+  max-width: 720px;
+}
+
+.export-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.export-preview-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #050a16;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 8px;
+  margin-bottom: 12px;
+  min-height: 180px;
+}
+
+.export-preview-canvas {
+  max-width: 100%;
+  max-height: 42vh;
+  width: auto;
+  height: auto;
+  display: block;
+  border-radius: 6px;
+}
+
+.export-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.export-opacity-control {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.export-opacity-control input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent-gold);
+}
+
+.export-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.export-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.export-post-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.export-post-wrap label {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.export-post-wrap textarea {
+  width: 100%;
+  background: var(--bg);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.backup-section {
+  padding: 12px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: rgba(8, 15, 32, 0.55);
+  margin-bottom: 12px;
+}
+
+.backup-section h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.backup-section--danger {
+  border-color: rgba(242, 139, 130, 0.55);
+}
+
+.backup-section--danger h3,
+.backup-section--danger p {
+  color: var(--danger);
+}
+
 .toast {
   position: fixed;
   top: 68px;

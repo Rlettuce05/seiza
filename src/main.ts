@@ -34,7 +34,9 @@ import {
   IndexedDBConstellationRepository,
   IndexedDBStore,
 } from "./storage/indexeddb";
+import { showBackupModal } from "./ui/backup-modal";
 import { showConfirmDialog, showCreditsModal } from "./ui/credits-modal";
+import { showExportModal } from "./ui/export-modal";
 import { LabelsOverlay } from "./ui/labels-overlay";
 
 interface PointerTrack {
@@ -494,6 +496,20 @@ async function bootstrap(): Promise<void> {
       renderListDrawer();
     });
 
+    const exportBtn = document.createElement("button");
+    exportBtn.type = "button";
+    exportBtn.className = "is-primary";
+    exportBtn.textContent = "画像出力";
+    exportBtn.setAttribute("aria-label", `${rec.name}の画像を出力`);
+    exportBtn.addEventListener("click", () => {
+      showExportModal({
+        record: rec,
+        stars,
+        starVecMap: skyScene.starField.starVecMap,
+        onToast: showToast,
+      });
+    });
+
     const delBtn = document.createElement("button");
     delBtn.type = "button";
     delBtn.className = "is-danger";
@@ -503,7 +519,7 @@ async function bootstrap(): Promise<void> {
       void deleteConstellationWithConfirm(rec);
     });
 
-    actions.append(visBtn, delBtn);
+    actions.append(exportBtn, visBtn, delBtn);
     selectedPanel.append(header, badge, motif, scaleRow, rotRow, actions);
 
     if (overlapCandidates.length > 1) {
@@ -526,6 +542,27 @@ async function bootstrap(): Promise<void> {
     const h = document.createElement("h2");
     h.className = "list-drawer-title";
     h.textContent = `星座一覧 (${savedRecords.length})`;
+    const headerBtns = document.createElement("div");
+    headerBtns.className = "list-item-actions";
+    const backupBtn = document.createElement("button");
+    backupBtn.type = "button";
+    backupBtn.textContent = "バックアップ";
+    backupBtn.setAttribute("aria-label", "ローカルデータのバックアップを開く");
+    backupBtn.addEventListener("click", () => {
+      showBackupModal({
+        repo,
+        idbStore,
+        catalog: { version: CATALOG_VERSION, starIds: new Set(skyScene.starField.starVecMap.keys()) },
+        onConstellationsImported: async () => {
+          savedRecords = await repo.list();
+          for (const rec of savedRecords) {
+            skyScene.upsertConstellation(rec, false, true);
+          }
+          renderListDrawer();
+        },
+        onToast: showToast,
+      });
+    });
     const closeBtn = document.createElement("button");
     closeBtn.type = "button";
     closeBtn.textContent = "閉じる";
@@ -534,7 +571,8 @@ async function bootstrap(): Promise<void> {
       listOpen = false;
       renderListDrawer();
     });
-    header.append(h, closeBtn);
+    headerBtns.append(backupBtn, closeBtn);
+    header.append(h, headerBtns);
 
     const body = document.createElement("div");
     body.className = "list-drawer-body";
@@ -586,6 +624,19 @@ async function bootstrap(): Promise<void> {
           skyScene.focusOnConstellation(rec, isReducedMotion());
         });
 
+        const exportItemBtn = document.createElement("button");
+        exportItemBtn.type = "button";
+        exportItemBtn.textContent = "画像出力";
+        exportItemBtn.setAttribute("aria-label", `${rec.name}の画像を出力`);
+        exportItemBtn.addEventListener("click", () => {
+          showExportModal({
+            record: rec,
+            stars,
+            starVecMap: skyScene.starField.starVecMap,
+            onToast: showToast,
+          });
+        });
+
         const delBtn = document.createElement("button");
         delBtn.type = "button";
         delBtn.className = "is-danger";
@@ -595,7 +646,7 @@ async function bootstrap(): Promise<void> {
           void deleteConstellationWithConfirm(rec);
         });
 
-        actions.append(focusBtn, delBtn);
+        actions.append(focusBtn, exportItemBtn, delBtn);
         item.append(top, motifSpan, actions);
         body.appendChild(item);
       }

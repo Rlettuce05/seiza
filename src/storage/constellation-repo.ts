@@ -2,6 +2,31 @@ import {
   MAX_LOCAL_CONSTELLATIONS,
   type ConstellationRecord,
 } from "../shared/types";
+import { generateUlid } from "../shared/graph";
+
+export interface ImportConstellationsResult {
+  importedCount: number;
+  reassignedIdCount: number;
+}
+
+export function assignImportedIds(
+  records: readonly ConstellationRecord[], existingIds: Iterable<string>
+): { records: ConstellationRecord[]; reassignedIdCount: number } {
+  const used = new Set(existingIds);
+  let reassignedIdCount = 0;
+  const assigned = records.map((record) => {
+    const copy = structuredClone(record);
+    if (used.has(copy.id)) {
+      do { copy.id = generateUlid(); } while (used.has(copy.id));
+      copy.share_state = "PRIVATE";
+      copy.share_id = null;
+      reassignedIdCount++;
+    }
+    used.add(copy.id);
+    return copy;
+  });
+  return { records: assigned, reassignedIdCount };
+}
 
 export interface ConstellationRepository {
   list(): Promise<ConstellationRecord[]>;
@@ -10,6 +35,7 @@ export interface ConstellationRepository {
   update(record: ConstellationRecord): Promise<void>;
   delete(id: string): Promise<void>;
   count(): Promise<number>;
+  importMany(records: readonly ConstellationRecord[]): Promise<ImportConstellationsResult>;
 }
 
 /**
@@ -52,5 +78,14 @@ export class InMemoryConstellationRepository implements ConstellationRepository 
 
   async count(): Promise<number> {
     return this.records.size;
+  }
+
+  async importMany(records: readonly ConstellationRecord[]): Promise<ImportConstellationsResult> {
+    if (this.records.size + records.length > MAX_LOCAL_CONSTELLATIONS) {
+      throw new Error(`保存上限（${MAX_LOCAL_CONSTELLATIONS}件）を超えるためインポートできません`);
+    }
+    const assigned = assignImportedIds(records, this.records.keys());
+    for (const record of assigned.records) this.records.set(record.id, record);
+    return { importedCount: assigned.records.length, reassignedIdCount: assigned.reassignedIdCount };
   }
 }

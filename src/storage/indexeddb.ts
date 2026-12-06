@@ -6,7 +6,7 @@ import {
   type Edge,
   type StarID,
 } from "../shared/types";
-import type { ConstellationRepository } from "./constellation-repo";
+import { assignImportedIds, type ConstellationRepository, type ImportConstellationsResult } from "./constellation-repo";
 
 export const IDB_NAME = "hoshimusubi_db";
 export const IDB_VERSION = 2;
@@ -319,6 +319,61 @@ export class IndexedDBStore {
     await txDone(tx);
     return true;
   }
+
+  // --- Share Tokens (spec 8.4, 12.1) ---
+  async listShareTokens(): Promise<ShareTokenRecord[]> {
+    const db = await this.open();
+    const tx = db.transaction(STORE_SHARE_TOKENS, "readonly");
+    const all = (await reqToPromise(
+      tx.objectStore(STORE_SHARE_TOKENS).getAll()
+    )) as ShareTokenRecord[];
+    await txDone(tx);
+    return all.sort((a, b) =>
+      a.published_at > b.published_at ? -1 : a.published_at < b.published_at ? 1 : 0
+    );
+  }
+
+  async putShareToken(record: ShareTokenRecord): Promise<void> {
+    void this.requestPersistOnce();
+    const db = await this.open();
+    const tx = db.transaction(STORE_SHARE_TOKENS, "readwrite");
+    tx.objectStore(STORE_SHARE_TOKENS).put(record);
+    await txDone(tx);
+  }
+
+  async importShareTokens(records: readonly ShareTokenRecord[]): Promise<{ importedCount: number; alreadyPresentCount: number }> {
+    void this.requestPersistOnce();
+    const db = await this.open();
+    const tx = db.transaction(STORE_SHARE_TOKENS, "readwrite");
+    const store = tx.objectStore(STORE_SHARE_TOKENS);
+    const all = await reqToPromise(store.getAll()) as ShareTokenRecord[];
+    const existing = new Map(all.map((r) => [r.share_id, r]));
+    const additions: ShareTokenRecord[] = [];
+    let alreadyPresentCount = 0;
+    for (const record of records) {
+      const prior = existing.get(record.share_id);
+      if (prior) {
+        if (prior.delete_token !== record.delete_token) {
+          await txDone(tx);
+          throw new Error("同じ共有IDに異なる秘密トークンがあるため、インポートを中止しました");
+        }
+        alreadyPresentCount++;
+      } else {
+        existing.set(record.share_id, record);
+        additions.push(record);
+      }
+    }
+    for (const record of additions) store.add(record);
+    await txDone(tx);
+    return { importedCount: additions.length, alreadyPresentCount };
+  }
+
+  async deleteShareToken(shareId: string): Promise<void> {
+    const db = await this.open();
+    const tx = db.transaction(STORE_SHARE_TOKENS, "readwrite");
+    tx.objectStore(STORE_SHARE_TOKENS).delete(shareId);
+    await txDone(tx);
+  }
 }
 
 export class IndexedDBConstellationRepository implements ConstellationRepository {
@@ -389,5 +444,26 @@ export class IndexedDBConstellationRepository implements ConstellationRepository
     const cnt = await reqToPromise(tx.objectStore(STORE_CONSTELLATIONS).count());
     await txDone(tx);
     return cnt;
+  }
+
+  async importMany(records: readonly ConstellationRecord[]): Promise<ImportConstellationsResult> {
+    const db = await this.store.open();
+    const tx = db.transaction(STORE_CONSTELLATIONS, "readwrite");
+    const store = tx.objectStore(STORE_CONSTELLATIONS);
+    const keys = await reqToPromise(store.getAllKeys());
+    if (keys.length + records.length > MAX_LOCAL_CONSTELLATIONS) {
+      await txDone(tx);
+      throw new Error(`保存上限（${MAX_LOCAL_CONSTELLATIONS}件）を超えるためインポートできません`);
+    }
+    let assigned: ReturnType<typeof assignImportedIds>;
+    try {
+      assigned = assignImportedIds(records, keys.map(String));
+      for (const record of assigned.records) store.add(record);
+    } catch (err) {
+      tx.abort();
+      throw err;
+    }
+    await txDone(tx);
+    return { importedCount: assigned.records.length, reassignedIdCount: assigned.reassignedIdCount };
   }
 }

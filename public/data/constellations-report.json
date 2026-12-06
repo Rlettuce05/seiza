@@ -1,0 +1,506 @@
+{
+  "catalog_version": "hyg-v4.1-20261206",
+  "hyg_commit": "3bf37f4b2d5460e1278286320d1d62fab9b493c1",
+  "stellarium_commit": "daace2add6a1bf886e8ee1934f51e9c69f818d18",
+  "total_stars_exported": 8922,
+  "excluded_solar": 1,
+  "excluded_invalid_coords_or_mag": 0,
+  "missing_color_index_defaulted": 1891,
+  "hip_duplicates": [],
+  "unresolved_hips": [],
+  "iau_88_total": 88,
+  "zero_edge_constellations": [],
+  "one_edge_constellations_overridden_by_canis_minor": [
+    "Ant",
+    "CMi",
+    "CVn",
+    "For",
+    "Men",
+    "Sex",
+    "Tel",
+    "Vul"
+  ],
+  "matchable_constellations_count": 80,
+  "matchable_constellations": [
+    {
+      "abbr": "And",
+      "name": "アンドロメダ座",
+      "edge_count": 5,
+      "star_count": 6
+    },
+    {
+      "abbr": "Aps",
+      "name": "ふうちょう座",
+      "edge_count": 2,
+      "star_count": 3
+    },
+    {
+      "abbr": "Aql",
+      "name": "わし座",
+      "edge_count": 8,
+      "star_count": 9
+    },
+    {
+      "abbr": "Aqr",
+      "name": "みずがめ座",
+      "edge_count": 14,
+      "star_count": 15
+    },
+    {
+      "abbr": "Ara",
+      "name": "さいだん座",
+      "edge_count": 7,
+      "star_count": 7
+    },
+    {
+      "abbr": "Ari",
+      "name": "おひつじ座",
+      "edge_count": 3,
+      "star_count": 4
+    },
+    {
+      "abbr": "Aur",
+      "name": "ぎょしゃ座",
+      "edge_count": 6,
+      "star_count": 6
+    },
+    {
+      "abbr": "Boo",
+      "name": "うしかい座",
+      "edge_count": 9,
+      "star_count": 9
+    },
+    {
+      "abbr": "CMa",
+      "name": "おおいぬ座",
+      "edge_count": 17,
+      "star_count": 16
+    },
+    {
+      "abbr": "Cae",
+      "name": "ちょうこくぐ座",
+      "edge_count": 2,
+      "star_count": 3
+    },
+    {
+      "abbr": "Cam",
+      "name": "きりん座",
+      "edge_count": 5,
+      "star_count": 5
+    },
+    {
+      "abbr": "Cap",
+      "name": "やぎ座",
+      "edge_count": 9,
+      "star_count": 9
+    },
+    {
+      "abbr": "Car",
+      "name": "りゅうこつ座",
+      "edge_count": 14,
+      "star_count": 15
+    },
+    {
+      "abbr": "Cas",
+      "name": "カシオペヤ座",
+      "edge_count": 4,
+      "star_count": 5
+    },
+    {
+      "abbr": "Cen",
+      "name": "ケンタウルス座",
+      "edge_count": 16,
+      "star_count": 17
+    },
+    {
+      "abbr": "Cep",
+      "name": "ケフェウス座",
+      "edge_count": 6,
+      "star_count": 5
+    },
+    {
+      "abbr": "Cet",
+      "name": "くじら座",
+      "edge_count": 20,
+      "star_count": 19
+    },
+    {
+      "abbr": "Cha",
+      "name": "カメレオン座",
+      "edge_count": 2,
+      "star_count": 3
+    },
+    {
+      "abbr": "Cir",
+      "name": "コンパス座",
+      "edge_count": 2,
+      "star_count": 3
+    },
+    {
+      "abbr": "Cnc",
+      "name": "かに座",
+      "edge_count": 5,
+      "star_count": 6
+    },
+    {
+      "abbr": "Col",
+      "name": "はと座",
+      "edge_count": 6,
+      "star_count": 7
+    },
+    {
+      "abbr": "Com",
+      "name": "かみのけ座",
+      "edge_count": 2,
+      "star_count": 3
+    },
+    {
+      "abbr": "CrA",
+      "name": "みなみのかんむり座",
+      "edge_count": 9,
+      "star_count": 10
+    },
+    {
+      "abbr": "CrB",
+      "name": "かんむり座",
+      "edge_count": 6,
+      "star_count": 7
+    },
+    {
+      "abbr": "Crt",
+      "name": "コップ座",
+      "edge_count": 9,
+      "star_count": 8
+    },
+    {
+      "abbr": "Cru",
+      "name": "みなみじゅうじ座",
+      "edge_count": 2,
+      "star_count": 4
+    },
+    {
+      "abbr": "Crv",
+      "name": "からす座",
+      "edge_count": 6,
+      "star_count": 6
+    },
+    {
+      "abbr": "Cyg",
+      "name": "はくちょう座",
+      "edge_count": 9,
+      "star_count": 10
+    },
+    {
+      "abbr": "Del",
+      "name": "いるか座",
+      "edge_count": 5,
+      "star_count": 5
+    },
+    {
+      "abbr": "Dor",
+      "name": "かじき座",
+      "edge_count": 5,
+      "star_count": 5
+    },
+    {
+      "abbr": "Dra",
+      "name": "りゅう座",
+      "edge_count": 15,
+      "star_count": 15
+    },
+    {
+      "abbr": "Equ",
+      "name": "こうま座",
+      "edge_count": 4,
+      "star_count": 4
+    },
+    {
+      "abbr": "Eri",
+      "name": "エリダヌス座",
+      "edge_count": 27,
+      "star_count": 28
+    },
+    {
+      "abbr": "Gem",
+      "name": "ふたご座",
+      "edge_count": 16,
+      "star_count": 17
+    },
+    {
+      "abbr": "Gru",
+      "name": "つる座",
+      "edge_count": 9,
+      "star_count": 9
+    },
+    {
+      "abbr": "Her",
+      "name": "ヘルクレス座",
+      "edge_count": 18,
+      "star_count": 18
+    },
+    {
+      "abbr": "Hor",
+      "name": "とけい座",
+      "edge_count": 2,
+      "star_count": 3
+    },
+    {
+      "abbr": "Hya",
+      "name": "うみへび座",
+      "edge_count": 25,
+      "star_count": 25
+    },
+    {
+      "abbr": "Hyi",
+      "name": "みずへび座",
+      "edge_count": 4,
+      "star_count": 5
+    },
+    {
+      "abbr": "Ind",
+      "name": "インディアン座",
+      "edge_count": 3,
+      "star_count": 3
+    },
+    {
+      "abbr": "LMi",
+      "name": "こじし座",
+      "edge_count": 4,
+      "star_count": 4
+    },
+    {
+      "abbr": "Lac",
+      "name": "とかげ座",
+      "edge_count": 6,
+      "star_count": 6
+    },
+    {
+      "abbr": "Leo",
+      "name": "しし座",
+      "edge_count": 10,
+      "star_count": 9
+    },
+    {
+      "abbr": "Lep",
+      "name": "うさぎ座",
+      "edge_count": 14,
+      "star_count": 13
+    },
+    {
+      "abbr": "Lib",
+      "name": "てんびん座",
+      "edge_count": 5,
+      "star_count": 5
+    },
+    {
+      "abbr": "Lup",
+      "name": "おおかみ座",
+      "edge_count": 13,
+      "star_count": 12
+    },
+    {
+      "abbr": "Lyn",
+      "name": "やまねこ座",
+      "edge_count": 7,
+      "star_count": 8
+    },
+    {
+      "abbr": "Lyr",
+      "name": "こと座",
+      "edge_count": 5,
+      "star_count": 5
+    },
+    {
+      "abbr": "Mic",
+      "name": "けんびきょう座",
+      "edge_count": 2,
+      "star_count": 3
+    },
+    {
+      "abbr": "Mon",
+      "name": "いっかくじゅう座",
+      "edge_count": 11,
+      "star_count": 11
+    },
+    {
+      "abbr": "Mus",
+      "name": "はえ座",
+      "edge_count": 4,
+      "star_count": 4
+    },
+    {
+      "abbr": "Nor",
+      "name": "じょうぎ座",
+      "edge_count": 5,
+      "star_count": 4
+    },
+    {
+      "abbr": "Oct",
+      "name": "はちぶんぎ座",
+      "edge_count": 3,
+      "star_count": 3
+    },
+    {
+      "abbr": "Oph",
+      "name": "へびつかい座",
+      "edge_count": 7,
+      "star_count": 7
+    },
+    {
+      "abbr": "Ori",
+      "name": "オリオン座",
+      "edge_count": 24,
+      "star_count": 21
+    },
+    {
+      "abbr": "Pav",
+      "name": "くじゃく座",
+      "edge_count": 13,
+      "star_count": 11
+    },
+    {
+      "abbr": "Peg",
+      "name": "ペガスス座",
+      "edge_count": 14,
+      "star_count": 14
+    },
+    {
+      "abbr": "Per",
+      "name": "ペルセウス座",
+      "edge_count": 10,
+      "star_count": 11
+    },
+    {
+      "abbr": "Phe",
+      "name": "ほうおう座",
+      "edge_count": 11,
+      "star_count": 8
+    },
+    {
+      "abbr": "Pic",
+      "name": "がか座",
+      "edge_count": 2,
+      "star_count": 3
+    },
+    {
+      "abbr": "PsA",
+      "name": "みなみのうお座",
+      "edge_count": 6,
+      "star_count": 7
+    },
+    {
+      "abbr": "Psc",
+      "name": "うお座",
+      "edge_count": 21,
+      "star_count": 20
+    },
+    {
+      "abbr": "Pup",
+      "name": "とも座",
+      "edge_count": 7,
+      "star_count": 7
+    },
+    {
+      "abbr": "Pyx",
+      "name": "らしんばん座",
+      "edge_count": 2,
+      "star_count": 3
+    },
+    {
+      "abbr": "Ret",
+      "name": "レチクル座",
+      "edge_count": 4,
+      "star_count": 4
+    },
+    {
+      "abbr": "Scl",
+      "name": "ちょうこくしつ座",
+      "edge_count": 3,
+      "star_count": 3
+    },
+    {
+      "abbr": "Sco",
+      "name": "さそり座",
+      "edge_count": 12,
+      "star_count": 13
+    },
+    {
+      "abbr": "Sct",
+      "name": "たて座",
+      "edge_count": 5,
+      "star_count": 5
+    },
+    {
+      "abbr": "Ser",
+      "name": "へび座",
+      "edge_count": 15,
+      "star_count": 16
+    },
+    {
+      "abbr": "Sge",
+      "name": "や座",
+      "edge_count": 4,
+      "star_count": 5
+    },
+    {
+      "abbr": "Sgr",
+      "name": "いて座",
+      "edge_count": 24,
+      "star_count": 21
+    },
+    {
+      "abbr": "Tau",
+      "name": "おうし座",
+      "edge_count": 12,
+      "star_count": 12
+    },
+    {
+      "abbr": "TrA",
+      "name": "みなみのさんかく座",
+      "edge_count": 3,
+      "star_count": 3
+    },
+    {
+      "abbr": "Tri",
+      "name": "さんかく座",
+      "edge_count": 3,
+      "star_count": 3
+    },
+    {
+      "abbr": "Tuc",
+      "name": "きょしちょう座",
+      "edge_count": 3,
+      "star_count": 4
+    },
+    {
+      "abbr": "UMa",
+      "name": "おおぐま座",
+      "edge_count": 19,
+      "star_count": 18
+    },
+    {
+      "abbr": "UMi",
+      "name": "こぐま座",
+      "edge_count": 7,
+      "star_count": 7
+    },
+    {
+      "abbr": "Vel",
+      "name": "ほ座",
+      "edge_count": 10,
+      "star_count": 10
+    },
+    {
+      "abbr": "Vir",
+      "name": "おとめ座",
+      "edge_count": 12,
+      "star_count": 12
+    },
+    {
+      "abbr": "Vol",
+      "name": "とびうお座",
+      "edge_count": 7,
+      "star_count": 6
+    }
+  ]
+}

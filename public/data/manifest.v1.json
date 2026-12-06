@@ -1,0 +1,36 @@
+{
+  "catalog_version": "hyg-v4.1-20261206",
+  "generated_at": "2026-12-06T06:51:33.985Z",
+  "sources": {
+    "hyg": {
+      "version": "v4.1",
+      "commit": "3bf37f4b2d5460e1278286320d1d62fab9b493c1",
+      "license": "CC BY-SA 4.0",
+      "url": "https://github.com/astronexus/HYG-Database/blob/main/hyg/README.md"
+    },
+    "stellarium": {
+      "skyculture": "modern",
+      "commit": "daace2add6a1bf886e8ee1934f51e9c69f818d18",
+      "license": "CC BY-SA 4.0",
+      "url": "https://github.com/Stellarium/stellarium/tree/master/skycultures/modern"
+    }
+  },
+  "files": {
+    "stars.v1.json": {
+      "sha256": "bcc068748dd4234ee0c39bc8bb50f496479ce7acdc775c246fd7f9445fd578dc",
+      "bytes": 943062
+    },
+    "constellations.v1.json": {
+      "sha256": "763107b12c0ded6c88a3f000a961f81da8f65e919068899d0d94c5da9a70e962",
+      "bytes": 34309
+    },
+    "existing-illustrations.v1.json": {
+      "sha256": "a23a894d4207462a63c7ecb3c82ec7a68b45947721526a8cc54d504d83130d5e",
+      "bytes": 75054
+    },
+    "constellations-report.json": {
+      "sha256": "373b1b965b85150fe14939992739f6babf54fad2bdc4b26af98a0343f0b8170a",
+      "bytes": 9626
+    }
+  }
+}

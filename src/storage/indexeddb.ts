@@ -46,6 +46,18 @@ export interface ShareTokenRecord {
   published_at: string;
 }
 
+export interface SharePendingRecord {
+  key: `share:${string}`;
+  local_id: string;
+  share_id: string;
+  delete_token: string;
+  idempotency_key: string;
+  client_id: string;
+  constellation_snapshot: Record<string, unknown>;
+  preview_png_base64: string;
+  created_at_ms: number;
+}
+
 export interface GenerationPendingRecord {
   key: typeof GENERATION_ACTIVE_KEY;
   job_id: string;
@@ -373,6 +385,75 @@ export class IndexedDBStore {
     const tx = db.transaction(STORE_SHARE_TOKENS, "readwrite");
     tx.objectStore(STORE_SHARE_TOKENS).delete(shareId);
     await txDone(tx);
+  }
+
+  // --- Share Pending Requests (spec 8.4, 10.2) ---
+  async getSharePending(localId: string): Promise<SharePendingRecord | null> {
+    const db = await this.open();
+    const tx = db.transaction(STORE_PENDING_REQUESTS, "readonly");
+    const rec = await reqToPromise(tx.objectStore(STORE_PENDING_REQUESTS).get(`share:${localId}`));
+    await txDone(tx);
+    return (rec as SharePendingRecord | undefined) ?? null;
+  }
+
+  async saveSharePending(record: SharePendingRecord): Promise<void> {
+    void this.requestPersistOnce();
+    const db = await this.open();
+    const tx = db.transaction(STORE_PENDING_REQUESTS, "readwrite");
+    // `add` is an atomic claim across tabs; never replace another request's secret.
+    tx.objectStore(STORE_PENDING_REQUESTS).add(record);
+    await txDone(tx);
+  }
+
+  async archiveSharePending(localId: string, shareId: string): Promise<boolean> {
+    const db = await this.open();
+    const tx = db.transaction([STORE_PENDING_REQUESTS, STORE_SHARE_TOKENS], "readwrite");
+    const pendingStore = tx.objectStore(STORE_PENDING_REQUESTS);
+    const pending = await reqToPromise(pendingStore.get(`share:${localId}`)) as SharePendingRecord | undefined;
+    if (!pending || pending.share_id !== shareId) {
+      await txDone(tx);
+      return false;
+    }
+    const tokenStore = tx.objectStore(STORE_SHARE_TOKENS);
+    const existing = await reqToPromise(tokenStore.get(shareId)) as ShareTokenRecord | undefined;
+    if (existing && existing.delete_token !== pending.delete_token) {
+      await txDone(tx);
+      throw new Error("既存の削除トークンと一致しないため、公開要求を保管できません");
+    }
+    if (!existing) tokenStore.add({ share_id: shareId, delete_token: pending.delete_token, published_at: new Date(pending.created_at_ms).toISOString() });
+    pendingStore.delete(`share:${localId}`);
+    await txDone(tx);
+    return true;
+  }
+
+  async commitPublishedShare(
+    updatedRecord: ConstellationRecord,
+    tokenRecord: ShareTokenRecord
+  ): Promise<boolean> {
+    void this.requestPersistOnce();
+    const db = await this.open();
+    const tx = db.transaction(
+      [STORE_CONSTELLATIONS, STORE_SHARE_TOKENS, STORE_PENDING_REQUESTS],
+      "readwrite"
+    );
+    const tokenStore = tx.objectStore(STORE_SHARE_TOKENS);
+    const existingToken = await reqToPromise(tokenStore.get(tokenRecord.share_id)) as ShareTokenRecord | undefined;
+    if (existingToken && existingToken.delete_token !== tokenRecord.delete_token) {
+      await txDone(tx);
+      throw new Error("既存の削除トークンと一致しません");
+    }
+    const pendingStore = tx.objectStore(STORE_PENDING_REQUESTS);
+    const pending = await reqToPromise(pendingStore.get(`share:${updatedRecord.id}`)) as SharePendingRecord | undefined;
+    const recordStore = tx.objectStore(STORE_CONSTELLATIONS);
+    const current = await reqToPromise(recordStore.get(updatedRecord.id)) as ConstellationRecord | undefined;
+    if (!existingToken) tokenStore.add(tokenRecord);
+    const isCurrent = pending?.share_id === tokenRecord.share_id;
+    if (isCurrent) {
+      if (current) recordStore.put({ ...current, share_state: "PUBLISHED", share_id: tokenRecord.share_id });
+      pendingStore.delete(`share:${updatedRecord.id}`);
+    }
+    await txDone(tx);
+    return isCurrent && !!current;
   }
 }
 

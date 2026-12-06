@@ -10,8 +10,10 @@ import {
   visiblePolylines,
   type ScreenSegment2D,
 } from "./editor/hit-test";
+import { fetchSharedConstellation } from "./editor/share-client";
 import { ConstellationIndex } from "./shared/constellation-matcher";
 import { generateUlid, normalizeGraph } from "./shared/graph";
+import { isValidBase64Url128 } from "./shared/ids";
 import {
   computeAnchor,
   computeCanisArcAnchor,
@@ -27,6 +29,7 @@ import {
   type Edge,
   type ExistingConstellationDef,
   type ExistingIllustrationEntry,
+  type PublicConstellation,
   type StarRecord,
 } from "./shared/types";
 import { SkyScene, WebGL2UnsupportedError } from "./sky/sky-scene";
@@ -38,6 +41,8 @@ import { showBackupModal } from "./ui/backup-modal";
 import { showConfirmDialog, showCreditsModal } from "./ui/credits-modal";
 import { showExportModal } from "./ui/export-modal";
 import { LabelsOverlay } from "./ui/labels-overlay";
+import { showReportModal } from "./ui/report-modal";
+import { showShareModal } from "./ui/share-modal";
 
 interface PointerTrack {
   pointerId: number;
@@ -128,6 +133,10 @@ async function bootstrap(): Promise<void> {
   let selectedConstellationId: string | null = null;
   let overlapCandidates: ConstellationRecord[] = [];
   let overlapIndex = 0;
+
+  let viewingShare: PublicConstellation | null = null;
+  let viewingRecord: ConstellationRecord | null = null;
+  let editorParentShareId: string | null = null;
 
   let showSavedLines = true;
   let showIllustrations = true;
@@ -235,7 +244,11 @@ async function bootstrap(): Promise<void> {
   generateBtn.setAttribute("aria-label", "結んだ星から星座を判定・生成");
 
   editBar.append(connectModeBtn, deleteModeBtn, undoBtn, resetBtn, edgeCounter, generateBtn);
-  bottomCenter.append(genStatusBar, overlapChip, editBar);
+
+  const viewBar = document.createElement("div");
+  viewBar.className = "view-bar hidden";
+
+  bottomCenter.append(genStatusBar, overlapChip, editBar, viewBar);
 
   // Selected Constellation Panel
   const selectedPanel = document.createElement("section");
@@ -272,7 +285,7 @@ async function bootstrap(): Promise<void> {
 
   function persistDraftAsync(): void {
     const edges = editor.getEdges().map((e) => [e[0], e[1]] as Edge);
-    void idbStore.saveEditorDraft(edges, null).catch(() => {
+    void idbStore.saveEditorDraft(edges, editorParentShareId).catch(() => {
       showToast("編集中の星座線を保存できませんでした", true);
     });
   }
@@ -365,6 +378,7 @@ async function bootstrap(): Promise<void> {
     (uiState) => renderGenerationStatus(uiState),
     async (record) => {
       editor.clearAfterGeneration();
+      editorParentShareId = null;
       refreshEditorUI();
       savedRecords = await repo.list();
       skyScene.upsertConstellation(record, true, isReducedMotion());
@@ -510,6 +524,26 @@ async function bootstrap(): Promise<void> {
       });
     });
 
+    const shareBtn = document.createElement("button");
+    shareBtn.type = "button";
+    shareBtn.textContent = rec.share_state === "PUBLISHED" ? "共有中" : "共有";
+    shareBtn.setAttribute("aria-label", `${rec.name}を共有URLで公開・管理`);
+    shareBtn.addEventListener("click", () => {
+      showShareModal({
+        record: rec,
+        stars,
+        starVecMap: skyScene.starField.starVecMap,
+        store: idbStore,
+        repo,
+        onUpdated: async () => {
+          savedRecords = await repo.list();
+          renderSelectedPanel();
+          renderListDrawer();
+        },
+        onToast: showToast,
+      });
+    });
+
     const delBtn = document.createElement("button");
     delBtn.type = "button";
     delBtn.className = "is-danger";
@@ -519,7 +553,7 @@ async function bootstrap(): Promise<void> {
       void deleteConstellationWithConfirm(rec);
     });
 
-    actions.append(exportBtn, visBtn, delBtn);
+    actions.append(exportBtn, shareBtn, visBtn, delBtn);
     selectedPanel.append(header, badge, motif, scaleRow, rotRow, actions);
 
     if (overlapCandidates.length > 1) {
@@ -637,6 +671,26 @@ async function bootstrap(): Promise<void> {
           });
         });
 
+        const shareItemBtn = document.createElement("button");
+        shareItemBtn.type = "button";
+        shareItemBtn.textContent = rec.share_state === "PUBLISHED" ? "共有中" : "共有";
+        shareItemBtn.setAttribute("aria-label", `${rec.name}を共有`);
+        shareItemBtn.addEventListener("click", () => {
+          showShareModal({
+            record: rec,
+            stars,
+            starVecMap: skyScene.starField.starVecMap,
+            store: idbStore,
+            repo,
+            onUpdated: async () => {
+              savedRecords = await repo.list();
+              renderSelectedPanel();
+              renderListDrawer();
+            },
+            onToast: showToast,
+          });
+        });
+
         const delBtn = document.createElement("button");
         delBtn.type = "button";
         delBtn.className = "is-danger";
@@ -646,7 +700,7 @@ async function bootstrap(): Promise<void> {
           void deleteConstellationWithConfirm(rec);
         });
 
-        actions.append(focusBtn, exportItemBtn, delBtn);
+        actions.append(focusBtn, exportItemBtn, shareItemBtn, delBtn);
         item.append(top, motifSpan, actions);
         body.appendChild(item);
       }
@@ -732,6 +786,7 @@ async function bootstrap(): Promise<void> {
   resetBtn.addEventListener("click", () => {
     if (genClient.isBusy()) return;
     editor.resetEdges();
+    editorParentShareId = null;
     persistDraftAsync();
     refreshEditorUI();
   });
@@ -758,7 +813,7 @@ async function bootstrap(): Promise<void> {
     if (match.kind === "empty") return;
 
     if (match.kind === "unknown") {
-      await genClient.startGeneration(edges, skyScene.starField.starVecMap, null, null);
+      await genClient.startGeneration(edges, skyScene.starField.starVecMap, null, editorParentShareId);
       return;
     }
 
@@ -780,7 +835,7 @@ async function bootstrap(): Promise<void> {
         anchor,
         visible: true,
         created_at: nowIso,
-        parent_share_id: null,
+        parent_share_id: editorParentShareId,
         source_share_id: null,
         share_state: "PRIVATE",
         share_id: null,
@@ -805,7 +860,7 @@ async function bootstrap(): Promise<void> {
         anchor: structuredClone(anchor),
         visible: true,
         created_at: nowIso,
-        parent_share_id: null,
+        parent_share_id: editorParentShareId,
         source_share_id: null,
         share_state: "PRIVATE",
         share_id: null,
@@ -823,6 +878,7 @@ async function bootstrap(): Promise<void> {
     }
 
     editor.clearAfterGeneration();
+    editorParentShareId = null;
     refreshEditorUI();
     savedRecords = await repo.list();
     skyScene.upsertConstellation(record, true, isReducedMotion());
@@ -862,6 +918,9 @@ async function bootstrap(): Promise<void> {
   };
 
   const handleTapAt = (x: number, y: number, pointerType: string) => {
+    if (viewingRecord !== null) {
+      return;
+    }
     const { starRadiusPx, lineDistPx } = getHitRadii(pointerType);
     const { width, height } = skyScene.getSizeCss();
 
@@ -989,6 +1048,12 @@ async function bootstrap(): Promise<void> {
     }
 
     if (e.pointerType === "mouse") {
+      if (viewingRecord !== null) {
+        skyScene.setHoverStar(null);
+        skyScene.setHoverEditingEdge(null);
+        skyScene.canvas.classList.remove("is-hover-target");
+        return;
+      }
       const { starRadiusPx, lineDistPx } = getHitRadii("mouse");
       const { width, height } = skyScene.getSizeCss();
       if (editor.getMode() === "connect") {
@@ -1064,7 +1129,241 @@ async function bootstrap(): Promise<void> {
   });
 
   skyScene.setOnFrame(() => {
-    labelsOverlay.update(skyScene, savedRecords, selectedConstellationId, brightNamedStars);
+    if (viewingRecord) {
+      labelsOverlay.update(skyScene, [viewingRecord], viewingRecord.id, brightNamedStars);
+    } else {
+      labelsOverlay.update(skyScene, savedRecords, selectedConstellationId, brightNamedStars);
+    }
+  });
+
+  function extractShareIdFromPath(pathname: string): string | null {
+    const m = /^\/s\/([^/]+)$/.exec(pathname);
+    if (!m) return null;
+    const candidate = decodeURIComponent(m[1]!);
+    return isValidBase64Url128(candidate) ? candidate : "";
+  }
+
+  function exitShareView(pushHomeUrl = false): void {
+    if (viewingRecord) {
+      skyScene.removeConstellation(viewingRecord.id);
+    }
+    viewingShare = null;
+    viewingRecord = null;
+    viewBar.classList.add("hidden");
+    viewBar.innerHTML = "";
+    editBar.classList.remove("hidden");
+    toggleListBtn.classList.remove("hidden");
+
+    for (const rec of savedRecords) {
+      skyScene.upsertConstellation(rec, false, true);
+    }
+    skyScene.setSelectedConstellation(selectedConstellationId);
+    renderSelectedPanel();
+    refreshEditorUI();
+    if (pushHomeUrl && window.location.pathname !== "/") {
+      window.history.pushState(null, "", "/");
+    }
+  }
+
+  function renderViewModeUi(): void {
+    if (!viewingShare || !viewingRecord) return;
+    const pub = viewingShare;
+    const vRec = viewingRecord;
+
+    editBar.classList.add("hidden");
+    toggleListBtn.classList.add("hidden");
+    listOpen = false;
+    renderListDrawer();
+    overlapChip.classList.add("hidden");
+
+    selectedPanel.classList.remove("hidden");
+    selectedPanel.innerHTML = "";
+    const header = document.createElement("div");
+    header.className = "panel-header";
+    const h3 = document.createElement("h3");
+    h3.className = "panel-title";
+    h3.textContent = pub.name;
+    header.appendChild(h3);
+
+    const badge = document.createElement("span");
+    badge.className = "type-badge";
+    badge.textContent = pub.parent_share_id ? "共有星座（派生作品）" : "共有星座（閲覧モード）";
+
+    const motifP = document.createElement("p");
+    motifP.className = "panel-motif";
+    motifP.textContent = pub.motif;
+    selectedPanel.append(header, badge, motifP);
+
+    viewBar.classList.remove("hidden");
+    viewBar.innerHTML = "";
+
+    const saveLocalBtn = document.createElement("button");
+    saveLocalBtn.type = "button";
+    saveLocalBtn.className = "is-primary";
+    saveLocalBtn.textContent = "自分の星空に保存";
+    saveLocalBtn.setAttribute("aria-label", "この共有星座を自分の星空へコピー保存");
+    saveLocalBtn.addEventListener("click", async () => {
+      const localRec: ConstellationRecord = {
+        id: generateUlid(),
+        name: pub.name,
+        motif: pub.motif,
+        type: pub.type,
+        stars: [...pub.stars],
+        edges: pub.edges.map((e) => [e[0], e[1]]),
+        illustration: structuredClone(pub.illustration),
+        anchor: structuredClone(pub.anchor),
+        visible: true,
+        created_at: new Date().toISOString(),
+        parent_share_id: pub.parent_share_id,
+        source_share_id: pub.share_id,
+        share_state: "PRIVATE",
+        share_id: null,
+        catalog_version: pub.catalog_version,
+        schema_version: pub.schema_version,
+      };
+      try {
+        await repo.save(localRec);
+        savedRecords = await repo.list();
+        renderListDrawer();
+        showToast(`「${pub.name}」を自分の星空に保存しました`);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "保存に失敗しました", true);
+      }
+    });
+
+    const deriveBtn = document.createElement("button");
+    deriveBtn.type = "button";
+    deriveBtn.textContent = "この星座線を編集して作る";
+    deriveBtn.setAttribute("aria-label", "この星座線をエディタへ複製して派生星座を作る");
+    deriveBtn.addEventListener("click", async () => {
+      if (genClient.isBusy()) {
+        showToast("生成処理が完了してから星座線を読み込んでください", true);
+        return;
+      }
+      if (editor.getEdges().length > 0) {
+        const ok = await showConfirmDialog(
+          "編集中の星座線を置き換え",
+          "現在編集中の星座線と元に戻す履歴を、共有星座の線で置き換えます。よろしいですか？",
+          "置き換える"
+        );
+        if (!ok || genClient.isBusy() || viewingShare?.share_id !== pub.share_id) return;
+      }
+      editor.loadEdges(pub.edges);
+      editorParentShareId = pub.share_id;
+      persistDraftAsync();
+      const targetFocus = vRec;
+      exitShareView(true);
+      skyScene.focusOnConstellation(targetFocus, isReducedMotion());
+      showToast("共有星座の線をエディタに読み込みました");
+    });
+
+    const exportViewBtn = document.createElement("button");
+    exportViewBtn.type = "button";
+    exportViewBtn.textContent = "画像出力";
+    exportViewBtn.setAttribute("aria-label", "この共有星座を画像出力");
+    exportViewBtn.addEventListener("click", () => {
+      showExportModal({
+        record: vRec,
+        stars,
+        starVecMap: skyScene.starField.starVecMap,
+        onToast: showToast,
+      });
+    });
+
+    const copyUrlBtn = document.createElement("button");
+    copyUrlBtn.type = "button";
+    copyUrlBtn.textContent = "URLをコピー";
+    copyUrlBtn.setAttribute("aria-label", "この共有URLをコピー");
+    copyUrlBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(`${window.location.origin}/s/${pub.share_id}`);
+        showToast("共有URLをコピーしました");
+      } catch {
+        showToast("コピーに失敗しました", true);
+      }
+    });
+
+    const reportBtn = document.createElement("button");
+    reportBtn.type = "button";
+    reportBtn.className = "is-danger";
+    reportBtn.textContent = "通報";
+    reportBtn.setAttribute("aria-label", "この共有星座を通報");
+    reportBtn.addEventListener("click", () => {
+      showReportModal(pub.share_id, idbStore, showToast);
+    });
+
+    const homeBtn = document.createElement("button");
+    homeBtn.type = "button";
+    homeBtn.textContent = "新しく星をつなぐ";
+    homeBtn.setAttribute("aria-label", "通常モードへ戻る");
+    homeBtn.addEventListener("click", () => exitShareView(true));
+
+    viewBar.append(saveLocalBtn, deriveBtn, exportViewBtn, copyUrlBtn, reportBtn, homeBtn);
+  }
+
+  async function enterShareView(shareId: string): Promise<void> {
+    if (!shareId) {
+      showToast("無効な共有URLです", true);
+      exitShareView(true);
+      return;
+    }
+    const res = await fetchSharedConstellation(shareId);
+    if (!res.ok) {
+      showToast(res.message, true);
+      exitShareView(true);
+      return;
+    }
+    const pub = res.data;
+    // Verify catalog compatibility & star resolution (spec 17.3: never silently substitute stars)
+    if (
+      pub.catalog_version !== CATALOG_VERSION ||
+      pub.stars.some((sid) => !skyScene.starField.starVecMap.has(sid))
+    ) {
+      showToast("カタログ版が異なるか恒星データが一致しないため復元できません", true);
+      exitShareView(true);
+      return;
+    }
+
+    for (const rec of savedRecords) {
+      skyScene.removeConstellation(rec.id);
+    }
+    if (viewingRecord) {
+      skyScene.removeConstellation(viewingRecord.id);
+    }
+
+    viewingShare = pub;
+    viewingRecord = {
+      id: `share-${pub.share_id}`,
+      name: pub.name,
+      motif: pub.motif,
+      type: pub.type,
+      stars: [...pub.stars],
+      edges: pub.edges.map((e) => [e[0], e[1]]),
+      illustration: structuredClone(pub.illustration),
+      anchor: structuredClone(pub.anchor),
+      visible: true,
+      created_at: pub.published_at,
+      parent_share_id: pub.parent_share_id,
+      source_share_id: pub.share_id,
+      share_state: "PUBLISHED",
+      share_id: pub.share_id,
+      catalog_version: pub.catalog_version,
+      schema_version: pub.schema_version,
+    };
+
+    skyScene.upsertConstellation(viewingRecord, false, true);
+    skyScene.setSelectedConstellation(viewingRecord.id);
+    skyScene.focusOnConstellation(viewingRecord, isReducedMotion());
+    renderViewModeUi();
+  }
+
+  window.addEventListener("popstate", () => {
+    const shareId = extractShareIdFromPath(window.location.pathname);
+    if (shareId !== null) {
+      void enterShareView(shareId);
+    } else if (viewingRecord !== null) {
+      exitShareView(false);
+    }
   });
 
   // Restore saved constellations, editor draft, and any unresolved generation job from IndexedDB
@@ -1076,6 +1375,7 @@ async function bootstrap(): Promise<void> {
     const draft = await idbStore.loadEditorDraft();
     if (draft && draft.edges.length > 0) {
       editor.loadEdges(draft.edges);
+      editorParentShareId = draft.parent_share_id ?? null;
     }
     await genClient.resumeOnStartup();
   } catch (err) {
@@ -1084,6 +1384,12 @@ async function bootstrap(): Promise<void> {
 
   refreshEditorUI();
   renderListDrawer();
+
+  const initialShareId = extractShareIdFromPath(window.location.pathname);
+  if (initialShareId !== null) {
+    await enterShareView(initialShareId);
+  }
+
   skyScene.start();
 }
 

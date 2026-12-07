@@ -1,4 +1,4 @@
-import { buildPostText, buildShareUrl, buildSnsShareUrls } from "../export/share-text";
+import { buildPostText, buildSnsShareUrls, buildTopUrl } from "../export/share-text";
 import {
   canvasToPngBlob,
   renderConstellationExportCanvas,
@@ -256,7 +256,7 @@ export function showExportModal(params: ExportModalParams): void {
   copyUrlBtn.setAttribute("aria-label", "URLをクリップボードへコピー");
   copyUrlBtn.addEventListener("click", async () => {
     try {
-      await navigator.clipboard.writeText(buildShareUrl(record, origin));
+      await navigator.clipboard.writeText(buildTopUrl(origin));
       onToast("URLをコピーしました");
     } catch {
       onToast("URLのコピーに失敗しました", true);
@@ -293,7 +293,7 @@ export function showExportModal(params: ExportModalParams): void {
     btn.textContent = spec.label;
     btn.setAttribute("aria-label", spec.aria);
     btn.addEventListener("click", () => {
-      const urls = buildSnsShareUrls(postTextarea.value, buildShareUrl(record, origin));
+      const urls = buildSnsShareUrls(postTextarea.value, buildTopUrl(origin));
       window.open(urls[spec.key], "_blank", "noopener,noreferrer");
     });
     snsButtons.appendChild(btn);

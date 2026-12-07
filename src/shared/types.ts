@@ -53,13 +53,6 @@ export interface AnchorData {
 
 export type ConstellationType = "existing" | "generated" | "canis_minor";
 
-export type ShareState =
-  | "PRIVATE"
-  | "PUBLISHING"
-  | "PUBLISHED"
-  | "SHARE_ERROR"
-  | "REVOKED";
-
 export interface ConstellationRecord {
   id: string; // 26-char Crockford Base32 ULID
   name: string;
@@ -71,27 +64,8 @@ export interface ConstellationRecord {
   anchor: AnchorData;
   visible: boolean;
   created_at: string;
-  parent_share_id: string | null;
-  source_share_id: string | null;
-  share_state: ShareState;
-  share_id: string | null;
   catalog_version: string;
-  schema_version: 2;
-}
-
-export interface PublicConstellation {
-  share_id: string; // 22-char Base64URL
-  name: string;
-  motif: string;
-  type: ConstellationType;
-  stars: StarID[];
-  edges: Edge[];
-  illustration: VectorIllustration;
-  anchor: AnchorData;
-  published_at: string;
-  parent_share_id: string | null;
-  catalog_version: string;
-  schema_version: 2;
+  schema_version: 3;
 }
 
 export interface ExistingConstellationDef {
@@ -154,7 +128,7 @@ export interface CatalogManifest {
 }
 
 export const CATALOG_VERSION = "hyg-v4.1-20261206";
-export const SCHEMA_VERSION = 2 as const;
+export const SCHEMA_VERSION = 3 as const;
 
 export const MAX_EDGES = 512;
 export const MAX_LOCAL_CONSTELLATIONS = 500;

@@ -1,16 +1,13 @@
 import { vec3ToRaDec } from "../shared/projection";
 import type { ConstellationRecord, Vec3 } from "../shared/types";
 
-export function buildShareUrl(record: ConstellationRecord, origin: string): string {
+export function buildTopUrl(origin: string): string {
   const cleanOrigin = origin.replace(/\/+$/, "");
-  if (record.share_state === "PUBLISHED" && record.share_id) {
-    return `${cleanOrigin}/s/${record.share_id}`;
-  }
   return `${cleanOrigin}/`;
 }
 
 export function buildPostText(record: ConstellationRecord, origin: string): string {
-  const url = buildShareUrl(record, origin);
+  const url = buildTopUrl(origin);
   return `星を繋いだら「${record.name}」になりました。\n\n#星むすび\n${url}`;
 }
 

@@ -1,5 +1,4 @@
 # Copy to .dev.vars for local wrangler dev (never commit .dev.vars)
-HMAC_SECRET=local-dev-only-secret-change-me
 LOCAL_MOCK_AI=true
 LOCAL_MOCK_TURNSTILE=true
 # TURNSTILE_SECRET_KEY=

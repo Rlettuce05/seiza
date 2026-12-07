@@ -408,16 +408,6 @@ async function main() {
   writeFileSync(join(OUT_DIR, "existing-illustrations.v1.json"), illustrationsJson, "utf-8");
   writeFileSync(join(OUT_DIR, "constellations-report.json"), reportJson, "utf-8");
 
-  // Compact static star coordinate index for Workers (spec 15.2, 16.1)
-  const workerDir = join(ROOT_DIR, "worker");
-  mkdirSync(workerDir, { recursive: true });
-  const workerStarIndex = stars.map((s) => [s.id, s.ra, s.dec] as const);
-  writeFileSync(
-    join(workerDir, "catalog-star-index.json"),
-    JSON.stringify(workerStarIndex),
-    "utf-8"
-  );
-
   const manifest: CatalogManifest = {
     catalog_version: CATALOG_VERSION,
     generated_at: new Date().toISOString(),

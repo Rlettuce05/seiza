@@ -12,7 +12,7 @@ function pendingJob(): GenerationPendingRecord {
     anchor: { projection: "aeqd", center: [1, 0, 0], basis_u: [0, 1, 0], basis_v: [0, 0, 1], bounds: { cx: 0, cy: 0, size: 0.4 }, scale: 1, rotation: 0 },
     image_png_base64: "AA==",
     graph: { total_stars: 3, total_edges: 2, stars: [], edges: [] },
-    retry_context: null, parent_share_id: null,
+    retry_context: null,
     created_at_ms: Date.now() - 10_000, last_submit_ms: Date.now() - 6000,
     accepted_by_server: true, needs_enqueue_retry: true, server_expires_at: null,
   };

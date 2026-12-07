@@ -1,4 +1,3 @@
-import { encodeOgpPngUnder256KiB, type OgpEncodeResult } from "../shared/png-quantizer";
 import {
   buildIllustrationPolylines,
   clamp,
@@ -13,9 +12,9 @@ import type {
   StarRecord,
   Vec3,
 } from "../shared/types";
-import { buildShareUrl, formatRaDec } from "./share-text";
+import { buildTopUrl, formatRaDec } from "./share-text";
 
-export type ExportFormat = "card" | "before_after" | "portrait" | "ogp";
+export type ExportFormat = "card" | "before_after" | "portrait";
 
 export interface ExportOptions {
   format: ExportFormat;
@@ -332,8 +331,6 @@ export function getExportDimensions(format: ExportFormat): { width: number; heig
       return { width: 1600, height: 900 };
     case "portrait":
       return { width: 1080, height: 1920 };
-    case "ogp":
-      return { width: 1200, height: 630 };
   }
 }
 
@@ -365,7 +362,7 @@ export function renderConstellationExportCanvas(
 
   const shortSideScale = Math.min(width, height) / 1200;
   const vp = computeExportChartViewport(record, starVecMap);
-  const shareUrl = buildShareUrl(record, opts.origin);
+  const topUrl = buildTopUrl(opts.origin);
   const creditsUrl = `${opts.origin.replace(/\/+$/, "")}/credits/index.html`;
   const subText = opts.showCoordinates
     ? `${record.motif} ｜ ${formatRaDec(record.anchor.center)}`
@@ -393,7 +390,7 @@ export function renderConstellationExportCanvas(
     ctx.fillText("星むすび / Hoshimusubi", 48, 1104);
     ctx.fillStyle = "#B5C1D2";
     ctx.font = `400 18px ${FONT_STACK}`;
-    ctx.fillText(`${shareUrl}  ${creditsUrl}`, 48, 1138, 560);
+    ctx.fillText(`${topUrl}  ${creditsUrl}`, 48, 1138, 560);
 
     ctx.textAlign = "right";
     ctx.fillStyle = "#B5C1D2";
@@ -418,11 +415,11 @@ export function renderConstellationExportCanvas(
     // Footer
     ctx.fillStyle = "#B5C1D2";
     ctx.font = `400 18px ${FONT_STACK}`;
-    ctx.fillText(`星むすび / Hoshimusubi ｜ ${shareUrl} ｜ ${creditsUrl}`, width / 2, 846, width - 120);
+    ctx.fillText(`星むすび / Hoshimusubi ｜ ${topUrl} ｜ ${creditsUrl}`, width / 2, 846, width - 120);
     ctx.font = `400 14px ${FONT_STACK}`;
     ctx.fillText(ATTRIBUTION_TEXT, width / 2, 874, width - 120);
-  } else if (opts.format === "portrait") {
-    // 1080 x 1920 vertical wallpaper / stories
+  } else {
+    // 1080 x 1920 vertical wallpaper / stories ("portrait")
     ctx.textAlign = "center";
     ctx.fillStyle = "#F3F0E8";
     ctx.font = `700 54px ${FONT_STACK}`;
@@ -444,46 +441,9 @@ export function renderConstellationExportCanvas(
     ctx.fillText("星むすび / Hoshimusubi", width / 2, 1680);
     ctx.fillStyle = "#B5C1D2";
     ctx.font = `400 18px ${FONT_STACK}`;
-    ctx.fillText(`${shareUrl} ｜ ${creditsUrl}`, width / 2, 1720, width - 120);
+    ctx.fillText(`${topUrl} ｜ ${creditsUrl}`, width / 2, 1720, width - 120);
     ctx.font = `400 14px ${FONT_STACK}`;
     ctx.fillText(ATTRIBUTION_TEXT, width / 2, 1760, width - 120);
-  } else {
-    // OGP (1200x630, 960x504, 800x420)
-    const sx = width / 1200;
-    const sy = height / 630;
-    const pad = Math.round(40 * sx);
-    const chartBoxSize = Math.round(520 * sy);
-    const chartFrame = fitChartFrame(
-      { x: pad, y: Math.round((height - chartBoxSize) / 2), w: chartBoxSize, h: chartBoxSize },
-      vp.isEquirectangular
-    );
-    drawStarChartPane(ctx, chartFrame, vp, record, stars, starVecMap, opts, true, shortSideScale);
-
-    const textX = chartFrame.x + chartFrame.w + Math.round(44 * sx);
-    const textW = width - textX - pad;
-
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#E8D8A8";
-    ctx.font = `600 ${Math.max(16, Math.round(20 * sy))}px ${FONT_STACK}`;
-    ctx.fillText("星むすび / Hoshimusubi", textX, Math.round(140 * sy), textW);
-
-    ctx.fillStyle = "#F3F0E8";
-    ctx.font = `700 ${Math.max(28, Math.round(44 * sy))}px ${FONT_STACK}`;
-    ctx.fillText(record.name, textX, Math.round(230 * sy), textW);
-
-    ctx.fillStyle = "#B5C1D2";
-    ctx.font = `400 ${Math.max(16, Math.round(22 * sy))}px ${FONT_STACK}`;
-    ctx.fillText(record.motif, textX, Math.round(290 * sy), textW);
-
-    if (opts.showCoordinates) {
-      ctx.font = `400 ${Math.max(14, Math.round(17 * sy))}px ${FONT_STACK}`;
-      ctx.fillText(formatRaDec(record.anchor.center), textX, Math.round(335 * sy), textW);
-    }
-
-    ctx.fillStyle = "#B5C1D2";
-    ctx.font = `400 14px ${FONT_STACK}`; // Always >= 14px (spec 9.2)
-    ctx.fillText(`詳細: ${creditsUrl}`, textX, height - Math.round(70 * sy), textW);
-    ctx.fillText(ATTRIBUTION_TEXT, textX, height - Math.round(42 * sy), textW);
   }
 
   return canvas;
@@ -498,37 +458,5 @@ export async function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> 
       }
       resolve(blob);
     }, "image/png");
-  });
-}
-
-export async function renderOgpPngForConstellation(
-  record: ConstellationRecord,
-  stars: readonly StarRecord[],
-  starVecMap: ReadonlyMap<StarID, Vec3>,
-  origin: string
-): Promise<OgpEncodeResult> {
-  return encodeOgpPngUnder256KiB((width, height) => {
-    const canvas = renderConstellationExportCanvas(
-      record,
-      stars,
-      starVecMap,
-      {
-        format: "ogp",
-        illustrationOpacity: 0.85,
-        showLines: true,
-        showStarNames: false,
-        showCoordinates: false,
-        origin,
-      },
-      { width, height }
-    );
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Canvas 2D コンテキストを取得できませんでした");
-    const imgData = ctx.getImageData(0, 0, width, height);
-    return {
-      width,
-      height,
-      rgba: imgData.data,
-    };
   });
 }

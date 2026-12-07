@@ -6,7 +6,7 @@
 
 ## 現在の状態（v0.10 移行計画・ステップ進行中）
 
-現在のコードベースには、前仕様に基づいて実装された機能（D1・Queues・Cron・共有 URL `/s/*`・OGP 減色・通報・分離 JSON バックアップ等）が残っています。現在はローカル開発中で、本番環境への公開や共有データの公開は行っていません。これから以下のステップに沿って、コア体験（星空探索・結線・判定/AI生成・ローカル保存・PNG画像共有）を残しつつ、不要基盤を除去して最小構成へ段階的に移行します。
+Step 1 が完了し、D1・Queues・Cron・共有 URL `/s/*`・OGP 減色・通報・分離 JSON バックアップ等の不要基盤を除去し、Wrangler / Vite / npm 設定の簡素化とデータスキーマ v3 化を行いました。現在、非同期生成クライアントと Worker の簡素化（IndexedDB v3 2ストア化・同期生成 API・モック標準起動）は Step 2〜4 で移行予定です。ローカル開発中で、本番環境への公開は行っていません。
 
 ### 再利用する実装済みコア資産
 
@@ -22,7 +22,7 @@ SNS 直接共有ボタンは投稿画面を開き、投稿文や URL を渡し�
 
 | Step | 内容 | 状態 |
 |---|---|---|
-| **Step 1** | 不要基盤（D1・Queues・Cron・`/s/*` 共有・通報・バックアップ・動的 OGP 圧縮）の除去、Wrangler / Vite 設定簡素化、データスキーマ v3 化 | 未着手 |
+| **Step 1** | 不要基盤（D1・Queues・Cron・`/s/*` 共有・通報・バックアップ・動的 OGP 圧縮）の除去、Wrangler / Vite 設定簡素化、データスキーマ v3 化 | 完了 |
 | **Step 2** | IndexedDB 2ストア化（`hoshimusubi_db` v3：`constellations`, `drafts`）、v2→v3 自動移行、500件上限チェック、保存失敗時の「保存のみ再試行」 | 未着手 |
 | **Step 3** | クライアント同期生成（4状態 `EDITING / GENERATING / SAVING / ERROR`・120秒タイムアウト/キャンセル）と `npm run dev` 標準モック化 | 未着手 |
 | **Step 4** | 単一同期 Worker API（`POST /api/generations`：Origin・208 KiB・軽量 PNG 検証・Turnstile・Workers AI 1回同期呼出し・`Vector Validator`） | 未着手 |
@@ -45,7 +45,7 @@ SNS 直接共有ボタンは投稿画面を開き、投稿文や URL を渡し�
 
 ## コマンド（現行リポジトリ）
 
-- **前提環境**：Node.js 22.13.0 以上の 22 系、または Node.js 23.4.0 以上と npm（動作確認済み：Node.js v26.14.0 / npm）。現行テストは `node:sqlite` を使用します。
+- **前提環境**：Node.js 22.13.0 以上の 22 系、または Node.js 23.4.0 以上と npm（動作確認済み：Node.js v26.14.0 / npm）。
 
 ```sh
 npm ci             # 依存パッケージのインストール
@@ -56,9 +56,10 @@ npm test           # Vitest 単体テスト実行
 npm run build      # 本番向け静的ビルド（dist/ 出力）
 npm run preview    # ビルド結果のプレビュー
 npm run build:data # カタログ・既存星座線画・マニフェストを再生成
+npm run deploy     # Cloudflare Workers へデプロイ
 ```
 
-※ 現在 `package.json` には移行前の `db:migrate:local` スクリプトが残っていますが、Step 1 で D1 関連設定とともに削除し、`npm run deploy` を追加する予定です。Step 1〜4 の完了後は、通常開発は `npm ci` と `npm run dev` のみでモック起動できるようになります。
+※ Step 2〜4 の完了後は、通常開発は `npm ci` と `npm run dev` のみでモック起動できるようになります。
 
 ## 仕様書とドキュメント
 

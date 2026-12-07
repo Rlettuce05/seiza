@@ -5,11 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:worker": "wrangler dev --local",
+    "dev:worker": "wrangler dev",
     "build": "vite build",
     "preview": "vite preview",
     "build:data": "tsx scripts/build-catalog.ts",
-    "db:migrate:local": "wrangler d1 migrations apply hoshimusubi-prod --local",
+    "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.worker.json --noEmit",
     "test": "vitest run"
   },

@@ -150,8 +150,7 @@ export class GenerationClient {
   async startGeneration(
     rawEdges: readonly Edge[],
     starVecMap: ReadonlyMap<StarID, Vec3>,
-    retryContext: RetryContext | null = null,
-    parentShareId: string | null = null
+    retryContext: RetryContext | null = null
   ): Promise<void> {
     if (this.isBusy()) return;
 
@@ -204,7 +203,6 @@ export class GenerationClient {
       image_png_base64: imagePngBase64,
       graph,
       retry_context: retryContext,
-      parent_share_id: parentShareId,
       created_at_ms: Date.now(),
       last_submit_ms: null,
       accepted_by_server: false,
@@ -742,10 +740,6 @@ export class GenerationClient {
       anchor: pending.anchor,
       visible: true,
       created_at: new Date().toISOString(),
-      parent_share_id: pending.parent_share_id,
-      source_share_id: null,
-      share_state: "PRIVATE",
-      share_id: null,
       catalog_version: CATALOG_VERSION,
       schema_version: SCHEMA_VERSION,
     };

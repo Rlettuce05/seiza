@@ -20,7 +20,6 @@ import {
   STORE_CONSTELLATIONS,
   STORE_DRAFTS,
   STORE_PENDING_REQUESTS,
-  STORE_SHARE_TOKENS,
   type GenerationPendingRecord,
 } from "../src/storage/indexeddb";
 
@@ -39,13 +38,13 @@ describe("IndexedDB 4-store persistence and atomic generation lock (LOCAL-01)", 
     expect((await store.loadEditorDraft())?.edges).toHaveLength(2);
     await store.close();
   });
-  it("creates hoshimusubi_db v2 with all 4 stores and created_at index", async () => {
+  it("creates hoshimusubi_db v2 with 3 stores (pending_requests temporary until Step 2) and created_at index", async () => {
     const factory = new IDBFactory();
     const store = new IndexedDBStore(factory);
     const db = await store.open();
     expect(db.version).toBe(IDB_VERSION);
     expect(Array.from(db.objectStoreNames).sort()).toEqual(
-      [STORE_CONSTELLATIONS, STORE_DRAFTS, STORE_PENDING_REQUESTS, STORE_SHARE_TOKENS].sort()
+      [STORE_CONSTELLATIONS, STORE_DRAFTS, STORE_PENDING_REQUESTS].sort()
     );
     await store.close();
   });
@@ -100,7 +99,6 @@ describe("IndexedDB 4-store persistence and atomic generation lock (LOCAL-01)", 
         ],
       },
       retry_context: null,
-      parent_share_id: null,
       created_at_ms: Date.now(),
       last_submit_ms: null,
       accepted_by_server: false,
@@ -124,10 +122,6 @@ describe("IndexedDB 4-store persistence and atomic generation lock (LOCAL-01)", 
       anchor: pending.anchor,
       visible: true,
       created_at: new Date().toISOString(),
-      parent_share_id: null,
-      source_share_id: null,
-      share_state: "PRIVATE",
-      share_id: null,
       catalog_version: CATALOG_VERSION,
       schema_version: SCHEMA_VERSION,
     };
